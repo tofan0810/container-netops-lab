@@ -1,0 +1,24 @@
+# Python bytecode & cache (BẮT BUỘC không nộp kèm trong file zip)
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# Biến môi trường & file bí mật (TUYỆT ĐỐI không commit mật khẩu NET_PASS)
+.env
+.env.*
+!.env.example
+*.secret
+
+# File backup sinh ra lúc chạy thử (giữ lại thư mục nhờ .gitkeep)
+scripts/backups/*.cfg
+report/backup/
+
+# OS & Editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

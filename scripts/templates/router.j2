@@ -1,0 +1,11 @@
+{# TODO [Người 2 - nhánh feat/deploy-jinja]: Hoàn thiện template Jinja2 sinh cấu hình FRR #}
+{# Input dự kiến cho mỗi router từ scripts/inventory.yaml:
+     router.hostname   (vd: R1-1766)
+     router.loopback   (vd: 10.117.66.1)
+     router.lan        (vd: 10.117.166.0/26)
+     router.links      (danh sách các link, mỗi phần tử có link.subnet)
+   Yêu cầu:
+     - interface lo với ip address <loopback>/32
+     - router ospf: ospf router-id <loopback>, quảng bá loopback/32, LAN và các link vào area 0
+     - KHÔNG quảng bá mạng mgmt (172.20.66.0/24)
+#}

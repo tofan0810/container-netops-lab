@@ -1,0 +1,25 @@
+# TODO [Người 1 - nhánh feat/infra-compose]: Hoàn thiện Phần A — Dựng mô hình container
+# Nhóm K = 1766 | X = 17 | Y = 66 | Project: da3-1766
+#
+# Yêu cầu bắt buộc:
+#   1. name: da3-1766
+#   2. 7 services:
+#      - r1, r2, r3 (build: ./router, hostname: R1-1766 / R2-1766 / R3-1766)
+#        * cap_add: [NET_ADMIN, NET_RAW, SYS_ADMIN], sysctls: net.ipv4.ip_forward: 1
+#        * environment: NET_PASS: ${NET_PASS:-} (không ghi cứng mật khẩu)
+#        * command: sh -c "ip route del default; exec /start.sh" (xóa default route)
+#      - h1, h2 (image: alpine:3.20, cap_add: [NET_ADMIN])
+#        * đổi default route sang IP LAN của router tương ứng
+#      - srv3 (image: nginx:1.27-alpine, cap_add: [NET_ADMIN])
+#        * đổi default route sang IP LAN của R3 (10.117.166.129)
+#        * gắn volume ./web/index.html vào /usr/share/nginx/html/index.html:ro
+#      - netauto (build: ./netauto, volumes: ./scripts:/lab, environment: NET_PASS)
+#   3. 7 networks (mgmt, l12, l13, l23, lan1, lan2, lan3) với subnet & gateway đúng bảng IP nhóm 1766
+#      * Mỗi mạng link và LAN (l12, l13, l23, lan1, lan2, lan3) BẮT BUỘC có driver_opts:
+#        com.docker.network.bridge.gateway_mode_ipv4: nat-unprotected
+
+name: da3-1766
+
+services: {}
+
+networks: {}

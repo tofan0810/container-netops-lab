@@ -1,0 +1,61 @@
+# Inventory nhóm K = 1766 (X = 17, Y = 66, Project: da3-1766)
+# ==============================================================================
+# HỢP ĐỒNG DỮ LIỆU CHUNG (Shared Contract) cho cả 3 thành viên:
+#   - Người 1: đối chiếu IP khi viết compose.yaml
+#   - Người 2: render Jinja2 (templates/router.j2) & chạy deploy.py
+#   - Người 3: kiểm tra trạng thái (verify.py) & sao lưu (backup.py)
+#
+# Lưu ý: giữ nguyên khóa `host` để dùng trực tiếp với scripts/devices.py của lab.
+# ==============================================================================
+
+group:
+  k: "1766"
+  x: 17
+  y: 66
+  project: da3-1766
+
+routers:
+  r1:
+    host: 172.20.66.11
+    hostname: R1-1766
+    loopback: 10.117.66.1
+    lan: 10.117.166.0/26
+    links:
+      - name: l12
+        subnet: 10.17.66.0/29
+        ip: 10.17.66.1
+        peer: r2
+      - name: l13
+        subnet: 10.17.66.8/29
+        ip: 10.17.66.9
+        peer: r3
+
+  r2:
+    host: 172.20.66.12
+    hostname: R2-1766
+    loopback: 10.117.66.2
+    lan: 10.117.166.64/26
+    links:
+      - name: l12
+        subnet: 10.17.66.0/29
+        ip: 10.17.66.2
+        peer: r1
+      - name: l23
+        subnet: 10.17.66.16/29
+        ip: 10.17.66.17
+        peer: r3
+
+  r3:
+    host: 172.20.66.13
+    hostname: R3-1766
+    loopback: 10.117.66.3
+    lan: 10.117.166.128/26
+    links:
+      - name: l13
+        subnet: 10.17.66.8/29
+        ip: 10.17.66.10
+        peer: r1
+      - name: l23
+        subnet: 10.17.66.16/29
+        ip: 10.17.66.18
+        peer: r2
