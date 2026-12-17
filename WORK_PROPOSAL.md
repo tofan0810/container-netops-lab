@@ -10,11 +10,11 @@
 
 ### 1. Chia việc song song cho 3 đầu người (Zero Blocking, Zero Conflict)
 
-| Thành viên                                 | Nhánh Git riêng      | File sở hữu độc quyền                       | Cách làm & tự test                                                                                                                                                                                                                                                                        | Phần D phụ trách                                                                               |
-| :------------------------------------------- | :--------------------- | :----------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
-| **Người 1***(Hạ tầng & Web)*       | `feat/infra-compose` | `compose.yamlweb/index.html``README.md`        | Làm độc lập hoàn toàn: dựng 7 container + 7 mạng, kiểm tra `docker compose ps`, `ip route` trên `r1` (không default route) và `h1` (default route qua R1), kiểm tra `wget` tới `srv3` thấy `"Nhóm 1766"`.                                                       | **D2**: Tái triển khai R1 (`--force-recreate`) & đo thời gian khôi phục             |
-| **Người 2***(Cấu hình tự động)* | `feat/deploy-jinja`  | `scripts/templates/router.j2scripts/deploy.py` | Bám vào `inventory.yaml` đã chốt để viết template & `deploy.py`. Tự test ngay bằng **`deploy.py --dry-run`** để soát cú pháp lệnh FRR, và test logic bắt lỗi `%` bằng mock hoặc lab cũ trước khi `compose.yaml` xong.                                 | **D1**: Đứt link L13 (`docker network disconnect`) & phân tích đường vòng OSPF    |
-| **Người 3***(Kiểm tra & Sao lưu)*  | `feat/verify-backup` | `scripts/backup.pyscripts/verify.py`           | Bám vào `inventory.yaml` đã chốt để viết hàm phân tích (parse) output của `show ip ospf neighbor`, `show ip route ospf`, logic retry ~40s, mã thoát `0/1` và cờ `--save`. Tự test parser bằng chuỗi output mẫu (cả ca PASS lẫn ca cố ý sai) ngay lập tức! | **D3**: Treo Control Plane R2 (`docker pause`) & giải thích Data Plane vs Control Plane |
+| Thành viên | Nhánh Git riêng | File sở hữu độc quyền | Cách làm & tự test | Phần D phụ trách |
+| :--- | :--- | :--- | :--- | :--- |
+| **Người 1 — Toàn** *(Hạ tầng & Web)* | `feat/infra-compose` | `compose.yaml`, `web/index.html`, `README.md` | Làm độc lập hoàn toàn: dựng 7 container + 7 mạng, kiểm tra `docker compose ps`, `ip route` trên `r1` (không default route) và `h1` (default route qua R1), kiểm tra `wget` tới `srv3` thấy `"Nhóm 1766"`. | **D2**: Tái triển khai R1 (`--force-recreate`) & đo thời gian khôi phục |
+| **Người 2 — Tùng** *(Cấu hình tự động)* | `feat/deploy-jinja` | `scripts/templates/router.j2`, `scripts/deploy.py` | Bám vào `inventory.yaml` đã chốt để viết template & `deploy.py`. Tự test ngay bằng **`deploy.py --dry-run`** để soát cú pháp lệnh FRR, và test logic bắt lỗi `%` bằng mock hoặc lab cũ trước khi `compose.yaml` xong. | **D1**: Đứt link L13 (`docker network disconnect`) & phân tích đường vòng OSPF |
+| **Người 3 — Trí** *(Kiểm tra & Sao lưu)* | `feat/verify-backup` | `scripts/backup.py`, `scripts/verify.py` | Bám vào `inventory.yaml` đã chốt để viết hàm phân tích (parse) output của `show ip ospf neighbor`, `show ip route ospf`, logic retry ~40s, mã thoát `0/1` và cờ `--save`. Tự test parser bằng chuỗi output mẫu (cả ca PASS lẫn ca cố ý sai) ngay lập tức! | **D3**: Treo Control Plane R2 (`docker pause`) & giải thích Data Plane vs Control Plane |
 
 ---
 
@@ -23,9 +23,9 @@
 1. **Nhịp 1 — Khởi tạo sườn (`main`):**
    Copy `router/`, `netauto/`, `devices.py` từ bộ `netauto-lab` vào `container-netops-lab/`, tạo `.gitignore`, và **chốt cứng `scripts/inventory.yaml`**. Push lên `main` $\rightarrow$ Cả 3 người `git pull` và tạo nhánh riêng.
 2. **Nhịp 2 — Chạy song song (3 người cùng code):**
-   * Người 1 cố gắng hoàn thiện và merge `compose.yaml` vào `main` sớm nhất có thể (thường chỉ mất 1–2 tiếng).
-   * Trong lúc đó, Người 2 đã xong `--dry-run` + khung `deploy.py`; Người 3 đã xong `backup.py` + bộ parser của `verify.py`.
-   * Khi Người 1 merge `compose.yaml` xong, Người 2 & 3 chỉ cần `git merge main` là có ngay hạ tầng 7 container thật để chạy thử script!
+   * **Toàn (Người 1)** cố gắng hoàn thiện và merge `compose.yaml` vào `main` sớm nhất có thể (thường chỉ mất 1–2 tiếng).
+   * Trong lúc đó, **Tùng (Người 2)** đã xong `--dry-run` + khung `deploy.py`; **Trí (Người 3)** đã xong `backup.py` + bộ parser của `verify.py`.
+   * Khi Toàn merge `compose.yaml` xong, Tùng & Trí chỉ cần `git merge main` là có ngay hạ tầng 7 container thật để chạy thử script!
 3. **Nhịp 3 — Chạy thử nghiệm Phần D & Vấn đáp chéo:**
    * Cả 3 merge hết vào `main`, chạy thử 1 mạch từ `docker compose down` $\rightarrow$ `up` $\rightarrow$ `backup` $\rightarrow$ `deploy` $\rightarrow$ `verify --save` $\rightarrow$ 3 lệnh đầu-cuối.
    * Mỗi người chạy và ghi số liệu thử nghiệm D của mình, sau đó **mỗi người giải thích lại phần code của mình cho 2 bạn kia nghe** (vì khi vấn đáp, thầy sẽ hỏi ngẫu nhiên bất kỳ phần nào của bất kỳ ai!).
