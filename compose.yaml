@@ -1,25 +1,180 @@
-# TODO [Người 1 - nhánh feat/infra-compose]: Hoàn thiện Phần A — Dựng mô hình container
-# Nhóm K = 1766 | X = 17 | Y = 66 | Project: da3-1766
-#
-# Yêu cầu bắt buộc:
-#   1. name: da3-1766
-#   2. 7 services:
-#      - r1, r2, r3 (build: ./router, hostname: R1-1766 / R2-1766 / R3-1766)
-#        * cap_add: [NET_ADMIN, NET_RAW, SYS_ADMIN], sysctls: net.ipv4.ip_forward: 1
-#        * environment: NET_PASS: ${NET_PASS:-} (không ghi cứng mật khẩu)
-#        * command: sh -c "ip route del default; exec /start.sh" (xóa default route)
-#      - h1, h2 (image: alpine:3.20, cap_add: [NET_ADMIN])
-#        * đổi default route sang IP LAN của router tương ứng
-#      - srv3 (image: nginx:1.27-alpine, cap_add: [NET_ADMIN])
-#        * đổi default route sang IP LAN của R3 (10.117.166.129)
-#        * gắn volume ./web/index.html vào /usr/share/nginx/html/index.html:ro
-#      - netauto (build: ./netauto, volumes: ./scripts:/lab, environment: NET_PASS)
-#   3. 7 networks (mgmt, l12, l13, l23, lan1, lan2, lan3) với subnet & gateway đúng bảng IP nhóm 1766
-#      * Mỗi mạng link và LAN (l12, l13, l23, lan1, lan2, lan3) BẮT BUỘC có driver_opts:
-#        com.docker.network.bridge.gateway_mode_ipv4: nat-unprotected
-
 name: da3-1766
 
-services: {}
+services: 
+  r1:
+    build: ./router
+    image: da3-1766-router:1.0
+    hostname: R1-1766
+    cap_add: # cấp quyền cho nhân linux trong container được phép sửa bảng định tuyến (NET_ADMIN), gửi gói tin OSPF raw IP protocol 89 (NET_RAW), và chạy các daemon của FRR (SYS_ADMIN).
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_ADMIN
+    sysctls:
+      net.ipv4.ip_forward: 1
+      # Công tắc biến Linux thành Router. Mặc định Linux là một máy tính bình thường (ip_forward = 0), nhận gói tin không phải của mình là vứt đi. Bật lên 1 nó mới chịu chuyển tiếp (forward) gói tin từ card mạng này sang card mạng khác.
+    environment:
+      NET_PASS: ${NET_PASS:-}
+    command: sh -c "ip route del default; exec /start.sh"
+    networks:
+      mgmt:
+        ipv4_address: 172.20.66.11
+      l12:
+        ipv4_address: 10.17.66.1
+      l13:
+        ipv4_address: 10.17.66.9      
+      lan1:
+        ipv4_address: 10.117.166.1   
 
-networks: {}
+  r2:
+    build: ./router
+    image: da3-1766-router:1.0
+    hostname: R2-1766
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_ADMIN
+    sysctls:
+      net.ipv4.ip_forward: 1
+    environment:
+      NET_PASS: ${NET_PASS:-}
+    command: sh -c "ip route del default; exec /start.sh"
+    networks:
+      mgmt:
+        ipv4_address: 172.20.66.12
+      l12:
+        ipv4_address: 10.17.66.2
+      l23:
+        ipv4_address: 10.17.66.17      
+      lan2:
+        ipv4_address: 10.117.166.65
+  
+  r3:
+    build: ./router
+    image: da3-1766-router:1.0
+    hostname: R3-1766
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_ADMIN
+    sysctls:
+      net.ipv4.ip_forward: 1
+    environment:
+      NET_PASS: ${NET_PASS:-}
+    command: sh -c "ip route del default; exec /start.sh"
+    networks:
+      mgmt:
+        ipv4_address: 172.20.66.13
+      l13:
+        ipv4_address: 10.17.66.10
+      l23:
+        ipv4_address: 10.17.66.18     
+      lan3:
+        ipv4_address: 10.117.166.129 
+
+  h1:
+    image: alpine:3.20
+    hostname: h1
+    cap_add:
+      - NET_ADMIN #Không có quyền này thì lệnh ip route replace sẽ bị Linux báo Operation not permitted.
+    command: sh -c "ip route replace default via 10.117.166.1; exec sleep infinity" #: Giữ cho container alpine luôn sống để chạy ping, wget, traceroute từ trong nó
+    networks:
+      lan1:
+        ipv4_address: 10.117.166.10
+
+  h2:
+    image: alpine:3.20
+    hostname: h2
+    cap_add:
+      - NET_ADMIN
+    command: sh -c "ip route replace default via 10.117.166.65; exec sleep infinity"
+    networks:
+      lan2:
+        ipv4_address: 10.117.166.74
+
+  srv3:
+    image: nginx:1.27-alpine
+    hostname: srv3
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - ./web/index.html:/usr/share/nginx/html/index.html:ro   #:ro (read-only): Gắn trang web/index.html vào thư mục web của Nginx ở chế độ chỉ đọc để an toàn.
+    command: sh -c "ip route replace default via 10.117.166.129; exec nginx -g 'daemon off;'"   #Ép Nginx chạy ở foreground làm PID 1 (vì mặc định Nginx tự chui xuống chạy ngầm rồi thoát tiến trình chính, làm Docker tưởng container đã xong việc và tắt luôn srv3!).
+    networks:
+      lan3:
+        ipv4_address: 10.117.166.138 
+
+  netauto:
+    build: ./netauto
+    image: da3-1766-netauto:1.0
+    hostname: netauto
+    environment:
+      NET_PASS: ${NET_PASS:-}
+    volumes:
+      - ./scripts:/lab   #Ánh xạ thư mục scripts/ trên máy tính vào /lab trong container. 
+    networks:
+      mgmt:
+        ipv4_address: 172.20.66.10
+
+
+networks:
+  mgmt:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.66.0/24
+          gateway: 172.20.66.254
+
+  l12:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: nat-unprotected
+    ipam:
+      config:
+        - subnet: 10.17.66.0/29
+          gateway: 10.17.66.6
+
+  l13:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: nat-unprotected
+    ipam:
+      config:
+        - subnet: 10.17.66.8/29
+          gateway: 10.17.66.14
+
+  l23:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: nat-unprotected
+    ipam:
+      config:
+        - subnet: 10.17.66.16/29
+          gateway: 10.17.66.22
+
+  lan1:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: nat-unprotected
+    ipam:
+      config:
+        - subnet: 10.117.166.0/26
+          gateway: 10.117.166.62
+
+  lan2:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: nat-unprotected
+    ipam:
+      config:
+        - subnet: 10.117.166.64/26
+          gateway: 10.117.166.126
+
+  lan3:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: nat-unprotected
+    ipam:
+      config:
+        - subnet: 10.117.166.128/26
+          gateway: 10.117.166.190
+
