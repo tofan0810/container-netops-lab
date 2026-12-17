@@ -4,6 +4,39 @@
 
 ---
 
+## 0. Trạng thái tiến độ thực tế (Live Project Status)
+
+> *Cập nhật lần cuối: 2026-12-17 (Sau khi Người 1 hoàn thiện Phần A). Mỗi khi hoàn thành một phần và merge vào `main`, cập nhật mục này để cả nhóm biết chính xác đồ án đang ở đâu.*
+
+### ✅ Đã hoàn thành & đã kiểm chứng thực tế
+- **Khung dự án & Hợp đồng dữ liệu dùng chung (`main`):**
+  - `router/`, `netauto/`, `scripts/devices.py`, `scripts/inventory.yaml` (`K = 1766`), `.gitignore`, `.env.example`, `WORK_PROPOSAL.md`.
+- **Phần A — Hạ tầng Docker & Web (`Người 1 — Toàn`, nhánh `feat/infra-compose`):**
+  - `compose.yaml`: Hoàn thiện 7 container (`r1`, `r2`, `r3`, `h1`, `h2`, `srv3`, `netauto`) và 7 mạng (`mgmt`, `l12`, `l13`, `l23`, `lan1`, `lan2`, `lan3` với `gateway_mode_ipv4: nat-unprotected`).
+  - `web/index.html`: Hoàn thiện trang web hiển thị `"Nhóm 1766"`.
+  - **Kết quả kiểm chứng thực tế đã PASS:**
+    - `docker compose up -d --build` & `docker compose ps` → đủ 7/7 container `da3-1766-*` ở trạng thái `Up`.
+    - `docker network ls` → đủ 7/7 mạng `da3-1766_*`.
+    - `docker compose exec r1 ip route` → đã xóa `default route` thành công.
+    - `docker compose exec h1 ip route` → đã đổi sang `default via 10.117.166.1`.
+    - `docker compose exec srv3 wget -qO- http://127.0.0.1` → trả về HTML chứa `<h1>Nhóm 1766</h1>`.
+    - `docker compose exec h1 ping -c 2 10.117.166.138` → 100% packet loss khi chưa có OSPF (xác nhận không đi lậu qua Docker Host).
+
+### ⏳ Chưa hoàn thành (Đang chờ triển khai)
+- **Phần B — Cấu hình tự động (`Người 2 — Tùng`, nhánh `feat/deploy-jinja`):**
+  - `scripts/templates/router.j2` *(hiện mới là file khung TODO)*
+  - `scripts/deploy.py` *(hiện mới là file khung TODO)*
+- **Phần C — Sao lưu & Kiểm tra tự động (`Người 3 — Trí`, nhánh `feat/verify-backup`):**
+  - `scripts/backup.py` *(hiện mới là file khung TODO)*
+  - `scripts/verify.py` *(hiện mới là file khung TODO)*
+- **Phần D — Thử nghiệm sự cố & đo 3 mốc thời gian (làm sau khi Phần B & C merge vào `main`):**
+  - **D1** (Đứt link `l13`): Tùng phụ trách.
+  - **D2** (Tái triển khai `r1` bằng `--force-recreate`): Toàn phụ trách.
+  - **D3** (Treo Control Plane `r2` bằng `docker pause`): Trí phụ trách.
+- **Hoàn thiện nộp bài:** Chốt lại `README.md` (bỏ ghi chú `TODO`), chạy kiểm thử đầu-cuối 1 mạch từ `docker compose down`, hoàn thiện báo cáo PDF và nén file `DA3-1766-24127252-24127254-24127260.zip`.
+
+---
+
 ## 1. Định danh dự án & Nhóm
 
 - **Môn học:** Mạng máy tính nâng cao (`CSC11004`) — Đồ án 3: *Tự động hóa mạng trên nền container*.
@@ -135,11 +168,11 @@ Quy trình chuẩn: `backup.py` → `deploy.py` → `verify.py` → `verify.py -
 
 Để 3 người làm song song không xung đột (chi tiết tại [WORK_PROPOSAL.md](WORK_PROPOSAL.md)):
 
-| Vai trò | Nhánh Git | File ĐƯỢC PHÉP chỉnh sửa | File KHÔNG tự ý sửa |
-| :--- | :--- | :--- | :--- |
-| **Người 1** | `feat/infra-compose` | `compose.yaml`, `web/index.html`, `README.md` | `scripts/*` (trừ khi thống nhất đổi contract) |
-| **Người 2** | `feat/deploy-jinja` | `scripts/templates/router.j2`, `scripts/deploy.py` | `compose.yaml`, `backup.py`, `verify.py` |
-| **Người 3** | `feat/verify-backup` | `scripts/backup.py`, `scripts/verify.py` | `compose.yaml`, `router.j2`, `deploy.py` |
+| Vai trò | Nhánh Git | File ĐƯỢC PHÉP chỉnh sửa | File KHÔNG tự ý sửa | Trạng thái |
+| :--- | :--- | :--- | :--- | :--- |
+| **Người 1 — Toàn** | `feat/infra-compose` | `compose.yaml`, `web/index.html`, `README.md` | `scripts/*` (trừ khi thống nhất đổi contract) | Đã xong hạ tầng & web (`compose.yaml`, `web/index.html`); chờ Nhịp 3 làm Phần D2 & chốt `README.md` |
+| **Người 2 — Tùng** | `feat/deploy-jinja` | `scripts/templates/router.j2`, `scripts/deploy.py` | `compose.yaml`, `backup.py`, `verify.py` | Sẵn sàng kéo `main` & triển khai + Phần D1 |
+| **Người 3 — Trí** | `feat/verify-backup` | `scripts/backup.py`, `scripts/verify.py` | `compose.yaml`, `router.j2`, `deploy.py` | Sẵn sàng kéo `main` & triển khai + Phần D3 |
 
 - **Quy tắc cho AI Coding Agents:** Trước khi sửa file, kiểm tra nhánh hiện tại (`git branch --show-current`) và chỉ chỉnh sửa các file thuộc phạm vi của nhánh đó. Không sửa `router/`, `netauto/`, `scripts/devices.py`, `scripts/inventory.yaml` nếu người dùng không yêu cầu rõ ràng.
 
