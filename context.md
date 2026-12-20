@@ -6,7 +6,7 @@
 
 ## 0. Trạng thái tiến độ thực tế (Live Project Status)
 
-> *Cập nhật lần cuối: 2026-12-17 (Sau khi Người 1 hoàn thiện Phần A). Mỗi khi hoàn thành một phần và merge vào `main`, cập nhật mục này để cả nhóm biết chính xác đồ án đang ở đâu.*
+> *Cập nhật lần cuối: 2026-12-20 (Sau khi Người 2 hoàn thiện & kiểm chứng thực tế Phần B). Mỗi khi hoàn thành một phần và merge vào `main`, cập nhật mục này để cả nhóm biết chính xác đồ án đang ở đâu.*
 
 ### ✅ Đã hoàn thành & đã kiểm chứng thực tế
 - **Khung dự án & Hợp đồng dữ liệu dùng chung (`main`):**
@@ -21,11 +21,17 @@
     - `docker compose exec h1 ip route` → đã đổi sang `default via 10.117.166.1`.
     - `docker compose exec srv3 wget -qO- http://127.0.0.1` → trả về HTML chứa `<h1>Nhóm 1766</h1>`.
     - `docker compose exec h1 ping -c 2 10.117.166.138` → 100% packet loss khi chưa có OSPF (xác nhận không đi lậu qua Docker Host).
+- **Phần B — Cấu hình tự động (`Người 2 — Tùng`, nhánh `feat/deploy-jinja`):**
+  - `scripts/templates/router.j2`: Sinh cấu hình `interface lo` (`/32`) và `router ospf` Area 0 (`ospf router-id`, loopback, LAN, các link; không quảng bá `mgmt`).
+  - `scripts/deploy.py`: Hỗ trợ `--dry-run`, đẩy cấu hình qua Netmiko không lưu đĩa, bắt dòng lỗi CLI `%` (in `[FAIL]` và exit `1`), chạy idempotent.
+  - **Kết quả kiểm chứng thực tế đã PASS:**
+    - `docker compose exec netauto python /lab/deploy.py --dry-run` → render đúng IP nhóm `1766` cho `r1`, `r2`, `r3` (exit `0`).
+    - Chạy `deploy.py` **2 lần liên tiếp** → cả 2 lần đều `[OK]` cho 3 router (exit `0`, idempotent).
+    - `show running-config` trên `r1` có đủ `lo` và `router ospf` (không có `mgmt`); `/etc/frr/frr.conf` giữ nguyên (chưa lưu xuống đĩa).
+    - Test gửi lệnh lỗi → bắt đúng `% Unknown command`, in `[FAIL]` và trả `False` (exit `1`).
+    - Sau 40s hội tụ OSPF: `show ip ospf neighbor` đạt `Full/DR`, bảng định tuyến học đủ loopback `/32` và LAN `/26`; `h1` ping `h2` 0% loss, `wget srv3` trả về `<h1>Nhóm 1766</h1>`, `traceroute srv3` đi đúng 3 hop qua `l13`.
 
 ### ⏳ Chưa hoàn thành (Đang chờ triển khai)
-- **Phần B — Cấu hình tự động (`Người 2 — Tùng`, nhánh `feat/deploy-jinja`):**
-  - `scripts/templates/router.j2` *(hiện mới là file khung TODO)*
-  - `scripts/deploy.py` *(hiện mới là file khung TODO)*
 - **Phần C — Sao lưu & Kiểm tra tự động (`Người 3 — Trí`, nhánh `feat/verify-backup`):**
   - `scripts/backup.py` *(hiện mới là file khung TODO)*
   - `scripts/verify.py` *(hiện mới là file khung TODO)*
@@ -171,7 +177,7 @@ Quy trình chuẩn: `backup.py` → `deploy.py` → `verify.py` → `verify.py -
 | Vai trò | Nhánh Git | File ĐƯỢC PHÉP chỉnh sửa | File KHÔNG tự ý sửa | Trạng thái |
 | :--- | :--- | :--- | :--- | :--- |
 | **Người 1 — Toàn** | `feat/infra-compose` | `compose.yaml`, `web/index.html`, `README.md` | `scripts/*` (trừ khi thống nhất đổi contract) | Đã xong hạ tầng & web (`compose.yaml`, `web/index.html`); chờ Nhịp 3 làm Phần D2 & chốt `README.md` |
-| **Người 2 — Tùng** | `feat/deploy-jinja` | `scripts/templates/router.j2`, `scripts/deploy.py` | `compose.yaml`, `backup.py`, `verify.py` | Sẵn sàng kéo `main` & triển khai + Phần D1 |
+| **Người 2 — Tùng** | `feat/deploy-jinja` | `scripts/templates/router.j2`, `scripts/deploy.py` | `compose.yaml`, `backup.py`, `verify.py` | Đã xong Phần B (`router.j2`, `deploy.py`) & PASS kiểm chứng thực tế; chờ Nhịp 3 làm Phần D1 |
 | **Người 3 — Trí** | `feat/verify-backup` | `scripts/backup.py`, `scripts/verify.py` | `compose.yaml`, `router.j2`, `deploy.py` | Sẵn sàng kéo `main` & triển khai + Phần D3 |
 
 - **Quy tắc cho AI Coding Agents:** Trước khi sửa file, kiểm tra nhánh hiện tại (`git branch --show-current`) và chỉ chỉnh sửa các file thuộc phạm vi của nhánh đó. Không sửa `router/`, `netauto/`, `scripts/devices.py`, `scripts/inventory.yaml` nếu người dùng không yêu cầu rõ ràng.
