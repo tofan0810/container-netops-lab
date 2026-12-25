@@ -9,75 +9,100 @@
 
 ---
 
-## Cấu trúc thư mục dự án (Commit nền trên nhánh `main`)
+## Yêu cầu môi trường
+
+- Docker Engine **28 trở lên** và Docker Compose **v2** (kiểm tra bằng `docker version` và `docker compose version`).
+- Không lưu mật khẩu `NET_PASS` trong bất kỳ tệp nào; luôn truyền trực tiếp qua biến môi trường của shell.
+
+---
+
+## Cấu trúc thư mục dự án
 
 ```text
 container-netops-lab/
-├── .env.example               # Mẫu tên biến môi trường NET_PASS (không ghi mật khẩu thật)
-├── .gitignore                 # BẮT BUỘC chặn: __pycache__/, *.pyc, .env, scripts/backups/*.cfg
-├── README.md                  # Sườn các bước chạy từ đầu đến cuối
-├── WORK_PROPOSAL.md           # Kế hoạch chia việc song song 3 thành viên & lộ trình 3 nhịp
-├── compose.yaml               # [Sườn trống / TODO cho Người 1]
-├── router/                    # Copy sẵn từ netauto-lab của bài lab (dùng chung, không sửa)
-├── netauto/                   # Copy sẵn từ netauto-lab của bài lab (dùng chung, không sửa)
+├── compose.yaml               # Định nghĩa 7 container và 7 mạng Docker của project da3-1766
+├── router/                    # Image router FRRouting 8.4.4 + SSH (từ bộ netauto-lab)
+├── netauto/                   # Image máy điều khiển Python, Netmiko, Jinja2, PyYAML
 ├── web/
-│   └── index.html             # [Người 1] Trang web chứa dòng "Nhóm 1766"
+│   └── index.html             # Trang web phục vụ trên srv3 (hiển thị "Nhóm 1766")
 ├── scripts/
-│   ├── devices.py             # [CHỐT SẴN] Hàm đọc NET_PASS & kết nối Netmiko dùng chung
-│   ├── inventory.yaml         # [CHỐT SẴN HỢP ĐỒNG] Toàn bộ IP, hostname, loopback, LAN, link của nhóm 1766
+│   ├── devices.py             # Hàm đọc NET_PASS và thiết lập kết nối Netmiko
+│   ├── inventory.yaml         # Dữ liệu địa chỉ mgmt, hostname, loopback, LAN, link của nhóm 1766
 │   ├── templates/
-│   │   └── router.j2          # [Người 2] Template Jinja2 sinh cấu hình FRR (lo + OSPF area 0)
-│   ├── deploy.py              # [Người 2] Đẩy cấu hình (--dry-run, bắt lỗi %, không lưu, idempotent)
-│   ├── backup.py              # [Người 3] Sao lưu running-config vào scripts/backups/
-│   ├── verify.py              # [Người 3] Kiểm tra hostname, OSPF Full, route, retry, --save
-│   └── backups/
-│       └── .gitkeep           # Giữ thư mục rỗng trong Git
-└── report/                    # Báo cáo sườn của nhóm
+│   │   └── router.j2          # Template Jinja2 sinh cấu hình interface lo và OSPF Area 0
+│   ├── deploy.py              # Đẩy cấu hình xuống 3 router (--dry-run, bắt lỗi %, không lưu)
+│   ├── verify.py              # Kiểm tra hostname, OSPF Full neighbor, route, retry và --save
+│   ├── backup.py              # Sao lưu show running-config vào scripts/backups/
+│   └── backups/               # Thư mục lưu tệp cấu hình sao lưu (<hostname>-<thời gian>.cfg)
+└── README.md                  # Hướng dẫn dựng mô hình, cấu hình và kiểm tra từ đầu
 ```
 
 ---
 
-## Hướng dẫn chạy từ đầu (TODO [Người 1]: cập nhật lệnh chuẩn sau khi hoàn thiện)
+## Hướng dẫn dựng mô hình, cấu hình và kiểm tra từ đầu
 
-### 1. Thiết lập biến môi trường mật khẩu (không lưu vào file)
+Tất cả các lệnh bên dưới được chạy trên máy host, tại thư mục gốc của dự án (thư mục chứa `compose.yaml`).
+
+### Bước 1. Thiết lập biến môi trường mật khẩu (`NET_PASS`)
+
 ```bash
 # Linux / macOS
-export NET_PASS="your-password"
-
-# Windows PowerShell
-$env:NET_PASS="your-password"
+export NET_PASS="<mat-khau-tu-dat>"
 ```
 
-### 2. Dựng mô hình (Phần A)
+```powershell
+# Windows PowerShell
+$env:NET_PASS="<mat-khau-tu-dat>"
+```
+
+### Bước 2. Dựng mô hình và kiểm tra hạ tầng (Phần A)
+
 ```bash
+# Dựng 7 container và 7 mạng Docker
 docker compose up -d --build
+
+# Kiểm tra 7 container đang chạy và 7 mạng Docker của da3-1766
 docker compose ps
 docker network ls
+
+# Kiểm tra default route: h1 trỏ về R1 (10.117.166.1), R1 không có default route
+docker compose exec h1 ip route
+docker compose exec r1 ip route
 ```
 
-### 3. Quy trình tự động hóa (Phần B & Phần C)
+### Bước 3. Sao lưu, cấu hình tự động và kiểm tra hội tụ OSPF (Phần B & C)
+
+Thực hiện đúng quy trình: **sao lưu → xem trước → áp dụng → kiểm tra & chỉ lưu khi PASS**.
+
 ```bash
-# Sao lưu cấu hình trước khi thay đổi
+# 1. Sao lưu cấu hình hiện tại của 3 router trước khi thay đổi
 docker compose exec netauto python3 /lab/backup.py
 
-# Xem trước cấu hình sinh ra (dry-run)
+# 2. Xem trước cấu hình sinh ra từ inventory.yaml và router.j2 (không đẩy xuống router)
 docker compose exec netauto python3 /lab/deploy.py --dry-run
 
-# Đẩy cấu hình xuống 3 router (chưa lưu)
+# 3. Đẩy cấu hình xuống 3 router (chưa lưu vào startup-config)
 docker compose exec netauto python3 /lab/deploy.py
 
-# Kiểm tra hội tụ OSPF và chỉ lưu khi PASS
+# 4. Kiểm tra hội tụ OSPF và tự động lưu cấu hình (write memory) khi RESULT: PASS
 docker compose exec netauto python3 /lab/verify.py --save
 ```
 
-### 4. Kiểm tra đầu-cuối (End-to-End)
+### Bước 4. Kiểm tra kết nối đầu-cuối (End-to-End)
+
 ```bash
+# Ping từ h1 (10.117.166.10) tới h2 (10.117.166.74)
 docker compose exec h1 ping -c 3 10.117.166.74
+
+# Tải trang web từ srv3 (10.117.166.138) — phải thấy "Nhóm 1766"
 docker compose exec h1 wget -qO- http://10.117.166.138
+
+# Kiểm tra đường đi từ h1 tới srv3
 docker compose exec h1 traceroute -n 10.117.166.138
 ```
 
-### 5. Dọn dẹp mô hình
+### Bước 5. Dọn dẹp mô hình
+
 ```bash
 docker compose down
 ```
